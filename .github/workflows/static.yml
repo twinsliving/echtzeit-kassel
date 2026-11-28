@@ -1,0 +1,41 @@
+name: static
+
+# Daily refresh of the scheduled timetable (gtfs.de) for the study area. Trip ids in the real-time feed refer to
+# this timetable, so it must stay current. Writes only when the study-area timetable has changed.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record
+  cancel-in-progress: false
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download and filter static GTFS
+        run: python prepare_static.py
+      - name: Commit and push
+        run: |
+          git config user.name "recorder-bot"
+          git config user.email "recorder-bot@users.noreply.github.com"
+          git add static
+          if git diff --cached --quiet; then echo "timetable unchanged"; exit 0; fi
+          git commit -m "static timetable $(date -u +%Y-%m-%d)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --quiet && git push --quiet && exit 0
+            sleep $((i*7))
+          done
+          echo "push failed" && exit 1

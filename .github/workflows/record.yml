@@ -1,40 +1,63 @@
 name: record
 
-# Every 5 minutes (shortest interval GitHub allows; runs can start late or be skipped under load)
+# Long-running recorder. GitHub starts scheduled workflows unreliably (in this repository only every ~7 h instead of
+# every 5 min), so each run stays alive for about 5.5 h, records one snapshot every 5 minutes (aligned to :00, :05, ...)
+# and pushes every 30 minutes. At the end it starts the next run itself (workflow_dispatch). The cron trigger is only
+# a fallback that restarts the chain if it ever breaks. Every run exits at once while another record run is active
+# (except the run that started it, which is just finishing), so at most one recorder runs at a time.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      prev:
+        description: "Run id of the run that started this one (ignored by the guard)"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
-
-concurrency:
-  group: record
-  cancel-in-progress: false
+  actions: write
 
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_MINUTES: "325"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+      - name: Exit if another record run is active
+        id: guard
+        run: |
+          n=$(gh run list --workflow record.yml --status in_progress --json databaseId \
+                --jq "[.[] | select(.databaseId != ${{ github.run_id }} and .databaseId != ${{ inputs.prev || 0 }})] | length")
+          echo "other active runs: $n"
+          if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip == '0'
         with:
           python-version: "3.12"
-      - name: Record one snapshot
-        run: python record.py
-      - name: Commit and push new data
+      - name: Record every 5 minutes, push every 30 minutes
+        if: steps.guard.outputs.skip == '0'
         run: |
-          git config user.name "recorder-bot"
-          git config user.email "recorder-bot@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "data $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3 4 5; do
-            git pull --rebase --quiet && git push --quiet && exit 0
-            sleep $((i*7))
+          chmod +x commit_push.sh
+          end=$(( $(date +%s) + RUN_MINUTES * 60 ))
+          last_push=$(date +%s)
+          while [ "$(date +%s)" -lt "$end" ]; do
+            python record.py || echo "record.py failed"
+            if [ $(( $(date +%s) - last_push )) -ge 1800 ]; then
+              ./commit_push.sh || echo "push failed, retry later"
+              last_push=$(date +%s)
+            fi
+            sleep $(( 300 - $(date +%s) % 300 ))
           done
-          echo "push failed" && exit 1
+      - name: Final push
+        if: always() && steps.guard.outputs.skip == '0'
+        run: ./commit_push.sh
+      - name: Start the next run
+        if: always() && steps.guard.outputs.skip == '0'
+        run: gh workflow run record.yml --ref main -f prev=${{ github.run_id }}

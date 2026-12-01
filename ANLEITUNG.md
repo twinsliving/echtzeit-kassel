@@ -66,15 +66,21 @@ Repository → **Settings** → **Actions** → **General** → ganz unten „Wo
 1. Reiter **Actions**. Falls GitHub fragt, ob Workflows aktiviert werden sollen: **I understand my workflows,
    go ahead and enable them**.
 2. Links **static** wählen → **Run workflow** → **Run workflow**. Dauert 2–5 Minuten (lädt den Fahrplan).
-3. Danach links **record** → **Run workflow**. Nach etwa 1 Minute sollte der Lauf grün sein.
-4. Ab jetzt startet `record` von selbst alle 5 Minuten, `static` täglich um 02:17 UTC.
+3. Danach links **record** → **Run workflow**. Der Lauf bleibt etwa 5,5 Stunden aktiv (gelber Punkt), nimmt alle
+   5 Minuten auf und speichert alle 30 Minuten. Am Ende startet er den nächsten Lauf selbst.
+4. Ab jetzt läuft `record` als Kette ohne Pause, `static` täglich um 02:17 UTC. Der Zeitplan „alle 30 Minuten“
+   ist nur eine Reserve: Er startet die Kette neu, falls sie einmal abreißt; solange ein Lauf aktiv ist, beendet
+   sich der Reservelauf nach wenigen Sekunden (grün, ohne Daten). Hintergrund: GitHub startet geplante Läufe
+   unzuverlässig; im Test kam statt alle 5 Minuten nur etwa alle 7 Stunden ein Lauf.
 
 ## Schritt 5: Prüfen, ob Daten ankommen
 
 - Im Reiter **Code** erscheint ein Ordner `data/` mit Tagesordnern und `.csv.gz`-Dateien.
 - Im Reiter **Actions** sieht man jeden Lauf; im Protokoll steht z. B. `ok data/... rows=96 trips=13`.
-- Nach einem Tag: Anzahl der Dateien im Tagesordner zählen. Ideal wären 288; GitHub startet geplante Läufe aber
-  oft verspätet oder lässt welche aus (bei hoher Last). 150–250 Dateien pro Tag sind normal und reichen.
+- Nach einem Tag: Anzahl der Dateien im Tagesordner zählen. Ideal wären 288 (tagsüber; nachts fehlen Dateien
+  wegen Betriebsruhe). Kurze Lücken beim Wechsel von einem Lauf zum nächsten (1–2 Minuten) sind normal.
+- Unter **Actions → record** sollte immer genau ein Lauf gelb (aktiv) sein. Ist keiner aktiv und kommen seit
+  Stunden keine Dateien mehr: **Run workflow** drücken, dann läuft die Kette wieder.
 - Viele Einträge in `gaps.csv` mit „no study-area rows“ nachts sind normal (Betriebsruhe).
 
 ## Schritt 6: Laufen lassen
@@ -90,6 +96,9 @@ Repository → **Settings** → **Actions** → **General** → ganz unten „Wo
 ## Schritt 7: Stoppen und Daten herunterladen
 
 1. **Stoppen:** Actions → links **record** → oben rechts **…** → **Disable workflow**. Dasselbe für **static**.
+   Danach den gerade aktiven (gelben) record-Lauf öffnen → **Cancel workflow run**. Die seit dem letzten
+   Speichern aufgenommenen Daten (höchstens 30 Minuten) gehen dabei verloren; wer sie behalten will, wartet
+   nach dem Deaktivieren einfach bis zu 5,5 Stunden, bis der Lauf von selbst endet.
 2. **Herunterladen:** Reiter **Code** → grüner Knopf **Code** → **Download ZIP**.
 3. ZIP entpacken und den Inhalt nach `Paper_Fahrplanstabilitaet/recorder/` legen (bestehende Dateien ersetzen),
    sodass `recorder/data/JJJJ-MM-TT/…` und `recorder/static/archive/…` dort liegen.

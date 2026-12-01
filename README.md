@@ -16,4 +16,4 @@ All data in `data/` and `static/` are derived from these sources and are redistr
 
 - `record.py` – one recording step (pure Python, no packages); `gtfsrt.py` – protobuf decoder.
 - `prepare_static.py` – daily timetable refresh for the study area.
-- `.github/workflows/record.yml` (every 5 min), `.github/workflows/static.yml` (daily).
+- `.github/workflows/record.yml` (chained 5.5-h runs, snapshot every 5 min; cron every 30 min only restarts a broken chain), `commit_push.sh`, `.github/workflows/static.yml` (daily).

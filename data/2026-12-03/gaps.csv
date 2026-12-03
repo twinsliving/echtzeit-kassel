@@ -96,3 +96,6 @@ poll_utc,reason
 2026-12-03T15:55:00Z,"no study-area rows (feed rows 789354, feed_ts 1796313284)"
 2026-12-03T16:00:00Z,"no study-area rows (feed rows 784816, feed_ts 1796313584)"
 2026-12-03T16:05:00Z,"no study-area rows (feed rows 778764, feed_ts 1796313884)"
+2026-12-03T16:10:00Z,"no study-area rows (feed rows 767853, feed_ts 1796314184)"
+2026-12-03T16:15:01Z,"no study-area rows (feed rows 756946, feed_ts 1796314484)"
+2026-12-03T16:20:00Z,"no study-area rows (feed rows 752762, feed_ts 1796314754)"
